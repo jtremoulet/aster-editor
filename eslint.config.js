@@ -10,6 +10,8 @@ export default tseslint.config(
       '**/coverage/**',
       '**/.angular/**',
       'fixtures/**',
+      '.stryker-tmp*/**',
+      '**/reports/mutation/**',
     ],
   },
   js.configs.recommended,
@@ -29,7 +31,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['scripts/**/*.{ts,mjs}'],
+    files: ['scripts/**/*.{ts,mjs}', 'stryker.shared.mjs'],
     languageOptions: {
       globals: { URL: 'readonly', console: 'readonly', process: 'readonly' },
     },

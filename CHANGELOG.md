@@ -6,6 +6,19 @@ Une seule version pour tout le monorepo.
 
 ## [Unreleased]
 
+## [0.9.4] - 2026-12-04
+
+Outillage de test : tests de mutation à la demande, et tests chronométrés qui ne cassent plus sur une machine chargée. Aucun changement dans les paquets publiés.
+
+### Added
+
+- **tests** : tests de mutation avec **StrykerJS** (`@stryker-mutator/core` et `@stryker-mutator/vitest-runner` 10.1, Apache-2.0, dev uniquement) sur `core`, `word` et `ui` : `npm run test:mutation -w packages/<paquet> -- --mutate "<fichier>"`, en mode incrémental, hors `npm run check` et hors CI. Config commune `stryker.shared.mjs`, rapports dans `packages/<paquet>/reports/mutation/` (ignorés par git). Mode d'emploi, lecture du rapport, score de départ et seuils visés dans `docs/STRATEGIE_TESTS.md`.
+- **core** : 10 tests écrits contre les mutants survivants de `header-footer-variables.ts` et `page-view-push.ts` (clé et plafond du cache de mesure, images déjà chargées, hôte masqué pendant le chargement, événement tardif, puce au nom invalide, commentaire HTML). Score de mutation des deux modules : 82,45 % → 93,09 %.
+
+### Fixed
+
+- **tests** : les tests chronométrés comparaient une durée mesurée une fois à un seuil absolu et cassaient sous charge (CI de `develop` : 137 ms pour un seuil de 100 sur la pagination de 4 000 paragraphes, 2 467 ms pour 2 000 sur l'import de 100 pages). Les 25 mesures de `core`, `word` et `ui` passent par `withinBudget` (`testing/perf.ts`) : meilleur de trois essais, budgets recalibrés à cinq fois au moins la durée relevée dans la suite complète, doublés en CI (`ASTER_PERF_FACTOR`). Une régression de complexité, qui multiplie la durée par dix ou plus, reste détectée.
+
 ## [0.9.3] - 2026-12-04
 
 ### Added

@@ -343,6 +343,7 @@ Trente-quatre variables définies sur `.aster[data-theme='light']` et `.aster[da
 | jszip (prétraitement XML, lecteur stylé, greffe, comparateur ; via mammoth)                                                                    | MIT ou GPLv3 au choix, on prend MIT |
 | @xmldom/xmldom (via mammoth)                                                                                                                   | MIT                                 |
 | docx (export .docx, génération de fixtures)                                                                                                    | MIT                                 |
+| @stryker-mutator/core, @stryker-mutator/vitest-runner (dev uniquement, tests de mutation)                                                      | Apache-2.0                          |
 | @playwright/test (dev uniquement, e2e)                                                                                                         | Apache-2.0                          |
 | jsdom (dev uniquement : tests, `npm run fidelity`) ; esbuild (transitif via `@angular/build`, utilisé par le playground et `npm run fidelity`) | MIT                                 |
 | @angular/\*                                                                                                                                    | MIT                                 |

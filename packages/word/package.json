@@ -1,6 +1,6 @@
 {
   "name": "@aster-editor/word",
-  "version": "0.9.3",
+  "version": "0.9.4",
   "description": "Import .docx et nettoyage du collage depuis Word et Google Docs pour Aster Editor",
   "license": "MIT",
   "author": "Joris Tremoulet",
@@ -46,6 +46,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
+    "test:mutation": "stryker run",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
@@ -54,7 +55,7 @@
     "jszip": "^3.10.2"
   },
   "peerDependencies": {
-    "@aster-editor/core": "^0.9.3",
+    "@aster-editor/core": "^0.9.4",
     "@tiptap/core": "^3.31.4"
   }
 }

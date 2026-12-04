@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { withinBudget } from '../../../../../testing/perf.js';
 import { DEFAULT_VARIABLE_PATTERN } from '../../docx/preprocess/names.js';
 import { normalizeGoogleDocsHtml } from '../../google/normalize-google-docs-html.js';
 import { normalizeHtmlForCompare, parseHtml, runPass } from '../../testing/html-compare.js';
@@ -106,12 +107,11 @@ describe('wrapVariablePlaceholders (moteur)', () => {
 
   it('reste linéaire sur 1 Mo d’accolades', () => {
     const doc = parseHtml(`<p>${'{{'.repeat(250_000)}${'{{a}'.repeat(125_000)}</p>`);
-    const started = performance.now();
-    expect(wrapVariablePlaceholders(doc, doc.body, { patterns: [DEFAULT_VARIABLE_PATTERN] })).toBe(
-      0,
+    const wrapped = withinBudget(1000, () =>
+      wrapVariablePlaceholders(doc, doc.body, { patterns: [DEFAULT_VARIABLE_PATTERN] }),
     );
-    expect(performance.now() - started).toBeLessThan(1000);
-  });
+    expect(wrapped).toBe(0);
+  }, 20_000);
 });
 
 describe('fixture word-365-variables', () => {

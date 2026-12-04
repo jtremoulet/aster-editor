@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { withinBudget } from '../../../../../testing/perf.js';
 import { alignSequences, MAX_LCS_CELLS } from './align.js';
 
 describe('alignSequences', () => {
@@ -50,9 +51,7 @@ describe('alignSequences', () => {
     };
     // n = 990 : table LCS (992 × 993 ≤ 1e6) ; n = 1 100 : ancrage par clés uniques.
     expect(matched(990)).toBe(990);
-    const started = performance.now();
-    expect(matched(1100)).toBe(1100);
-    expect(performance.now() - started).toBeLessThan(200);
+    expect(withinBudget(200, () => matched(1100))).toBe(1100);
   });
 
   it('bloc inséré : LCS, l’insertion est intercalée à sa place', () => {
@@ -95,9 +94,7 @@ describe('alignSequences', () => {
     const b = [...a.slice(0, 5), 'inséré', ...a.slice(5)];
     // Tous les éléments diffèrent au milieu : le préfixe/suffixe ne suffit pas, la table serait trop grande.
     const shuffled = b.map((key, i) => (i % 2 === 0 ? key : `${key}!`));
-    const started = performance.now();
-    const pairs = alignSequences(a, shuffled);
-    expect(performance.now() - started).toBeLessThan(500);
+    const pairs = withinBudget(500, () => alignSequences(a, shuffled));
     const matched = pairs.filter((pair) => pair.a !== undefined && pair.b !== undefined);
     expect(matched.length).toBeGreaterThan(size / 2 - 5);
     // Monotone : les index croissent des deux côtés.

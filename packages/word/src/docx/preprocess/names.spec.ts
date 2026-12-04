@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { withinBudget } from '../../../../../testing/perf.js';
 import {
   DEFAULT_VARIABLE_PATTERN,
   isVariableName,
@@ -47,10 +48,10 @@ describe('DEFAULT_VARIABLE_PATTERN', () => {
       '{{a}'.repeat(250_000),
     ];
     for (const input of inputs) {
-      const started = performance.now();
-      const re = new RegExp(DEFAULT_VARIABLE_PATTERN.source, DEFAULT_VARIABLE_PATTERN.flags);
-      expect(re.exec(input)).toBeNull();
-      expect(performance.now() - started).toBeLessThan(500);
+      const found = withinBudget(500, () =>
+        new RegExp(DEFAULT_VARIABLE_PATTERN.source, DEFAULT_VARIABLE_PATTERN.flags).exec(input),
+      );
+      expect(found).toBeNull();
     }
   });
 });

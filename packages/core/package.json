@@ -1,6 +1,6 @@
 {
   "name": "@aster-editor/core",
-  "version": "0.9.3",
+  "version": "0.9.4",
   "description": "Moteur d'édition riche Aster sur Tiptap 3 / ProseMirror : commandes, extensions, i18n, événements",
   "license": "MIT",
   "author": "Joris Tremoulet",
@@ -45,6 +45,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
+    "test:mutation": "stryker run",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

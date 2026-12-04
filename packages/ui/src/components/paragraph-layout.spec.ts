@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { withinBudget } from '../../../../testing/perf.js';
 import * as publicApi from '../index.js';
 import { createMockEditor } from '../testing/mock-editor.js';
 import {
@@ -100,10 +101,8 @@ describe('paragraph-layout (helpers partagés)', () => {
 
   it('R26-05 : parseNumberInput rejette une saisie longue invalide en temps linéaire', () => {
     const input = `${'1'.repeat(60_000)}x`;
-    const start = performance.now();
-    expect(parseNumberInput(input)).toBe('invalid');
     // Regex quadratique d'origine : 782 ms sur cette entrée ; corrigée : < 1 ms.
-    expect(performance.now() - start).toBeLessThan(100);
+    expect(withinBudget(100, () => parseNumberInput(input))).toBe('invalid');
   });
 
   it('R26-04 : bornes Word exportées et isOutOfRange', () => {

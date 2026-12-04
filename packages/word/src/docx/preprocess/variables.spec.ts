@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
+import { withinBudget } from '../../../../../testing/perf.js';
 import { buildDocx, documentXml, headerXml, run, W_NS } from './minimal-docx.js';
 import {
   collectBracesInXml,
@@ -550,15 +551,13 @@ describe('valeur connue d’un champ de fusion (réimport d’un export fields)'
 });
 
 describe('I-3 / I-11 : budgets', () => {
-  it('reste linéaire sur 2 000 begin jamais fermés dans un paragraphe (< 500 ms)', () => {
+  it('reste linéaire sur 2 000 begin jamais fermés dans un paragraphe', () => {
     const begin =
       '<w:r><w:fldChar w:fldCharType="begin"/></w:r>' +
       '<w:r><w:instrText xml:space="preserve"> MERGEFIELD x </w:instrText></w:r>';
     const xml = documentXml(`<w:p>${begin.repeat(2000)}</w:p>`);
-    const started = performance.now();
-    expect(transformVariablesXml(xml, BOTH, new Map())).toBeNull();
-    expect(performance.now() - started).toBeLessThan(500);
-  });
+    expect(withinBudget(1000, () => transformVariablesXml(xml, BOTH, new Map()))).toBeNull();
+  }, 20_000);
 
   it('ne parse pas une partie sans balise à transformer', () => {
     const parser = new DOMParser();
@@ -581,12 +580,10 @@ describe('I-3 / I-11 : budgets', () => {
     expect(parsed).toBe(1);
   });
 
-  it('prétraite 5 000 paragraphes sans champ en moins de 100 ms', async () => {
+  it('prétraite 5 000 paragraphes sans champ sans les parser', async () => {
     const paragraph = `<w:p>${run('Paragraphe de texte ordinaire, sans champ ni contrôle.')}</w:p>`;
     const input = await buildDocx(paragraph.repeat(5000));
-    const started = performance.now();
-    const result = await preprocessVariables(input, BOTH);
-    expect(performance.now() - started).toBeLessThan(100);
+    const result = await withinBudget(100, () => preprocessVariables(input, BOTH));
     expect(result.changed).toBe(false);
   });
 });

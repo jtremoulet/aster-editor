@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { withinBudget } from '../../../../testing/perf.js';
 import {
   MAX_COLSPAN,
   MAX_ROWSPAN,
@@ -260,12 +261,11 @@ describe('TableLayout', () => {
     });
 
     it('R25-01 (relais) : colspan et rowspan sont bornés à l’analyse, un colspan géant ne tue plus le processus', () => {
-      const started = performance.now();
-      mounted.editor.setHTML(
-        '<table><tbody><tr><td colspan="1000000" rowspan="5000"><p>a</p></td></tr></tbody></table>',
+      withinBudget(200, () =>
+        mounted.editor.setHTML(
+          '<table><tbody><tr><td colspan="1000000" rowspan="5000"><p>a</p></td></tr></tbody></table>',
+        ),
       );
-      const elapsed = performance.now() - started;
-      expect(elapsed).toBeLessThan(200);
       // `rowspan` est borné à 1 000 à l'analyse (voir `parseSpan`), puis prosemirror-tables
       // le ramène au nombre de lignes de la table (`fixTables`) : une ligne ici.
       expect(attrsOf(mounted, 'tableCell')).toMatchObject({ colspan: 63, rowspan: 1 });

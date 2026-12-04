@@ -1,6 +1,6 @@
 {
   "name": "@aster-editor/ui",
-  "version": "0.9.3",
+  "version": "0.9.4",
   "description": "Toolbar vanilla et thèmes CSS pour Aster Editor",
   "license": "MIT",
   "author": "Joris Tremoulet",
@@ -48,10 +48,11 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
+    "test:mutation": "stryker run",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "peerDependencies": {
-    "@aster-editor/core": "^0.9.3"
+    "@aster-editor/core": "^0.9.4"
   },
   "dependencies": {
     "@tiptap/suggestion": "^3.31.4",

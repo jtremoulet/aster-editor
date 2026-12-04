@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { itPerf, withinBudget } from '../../../../../testing/perf.js';
 import { buildDocx, run } from '../preprocess/minimal-docx.js';
 import { createNumberingResolver } from '../reader/lists.js';
 import { defaultXmlParse, openPackage } from '../reader/package.js';
@@ -356,11 +357,19 @@ describe('model — tableaux sous contrôle de contenu et tableaux énormes', ()
     expect(cells.text).toBe('un\tdeux\ttrois');
   });
 
-  it('R30-07 : 130 000 lignes ne font pas déborder la pile (Math.max sans spread)', async () => {
-    const rows = '<w:tr><w:tc><w:p/></w:tc></w:tr>'.repeat(130_000);
-    const started = performance.now();
-    const tbl = table(await modelOf(`<w:tbl>${rows}</w:tbl>`));
-    expect(tbl.rows).toHaveLength(130_000);
-    expect(performance.now() - started).toBeLessThan(15_000);
-  }, 30_000);
+  itPerf(
+    'R30-07 : 130 000 lignes ne font pas déborder la pile (Math.max sans spread)',
+    async () => {
+      const rows = '<w:tr><w:tc><w:p/></w:tc></w:tr>'.repeat(130_000);
+      // Le test porte sur la pile, pas sur la durée (≈ 10 s en jsdom dans la suite
+      // complète) : un seul essai, budget large, pour signaler un emballement.
+      const tbl = await withinBudget(
+        40_000,
+        async () => table(await modelOf(`<w:tbl>${rows}</w:tbl>`)),
+        { attempts: 1 },
+      );
+      expect(tbl.rows).toHaveLength(130_000);
+    },
+    90_000,
+  );
 });

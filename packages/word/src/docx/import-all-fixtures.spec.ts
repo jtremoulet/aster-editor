@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { withinBudget } from '../../../../testing/perf.js';
 import { importDocx } from './import-docx.js';
 
 const DIR = `${import.meta.env.ASTER_FIXTURES}docx/`;
@@ -98,11 +99,10 @@ describe('importDocx sur toutes les fixtures', () => {
     expect(result.html).not.toContain('<pre>');
   });
 
-  it('07-long : 300 paragraphes et 15 tables en moins de 3 s', async () => {
-    const started = performance.now();
-    const result = await importDocx(new Uint8Array(readFileSync(`${DIR}07-long.docx`)));
-    expect(performance.now() - started).toBeLessThan(3000);
+  it('07-long : 300 paragraphes et 15 tables dans leur budget de temps', async () => {
+    const bytes = new Uint8Array(readFileSync(`${DIR}07-long.docx`));
+    const result = await withinBudget(5000, () => importDocx(bytes));
     expect((result.html.match(/<table/g) ?? []).length).toBe(15);
     expect((result.html.match(/<p[ >]/g) ?? []).length).toBeGreaterThan(300);
-  });
+  }, 40_000);
 });
