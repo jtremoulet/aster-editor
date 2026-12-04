@@ -1,0 +1,60 @@
+name: Démo GitHub Pages
+
+# Publie la démo Angular (apps/demo) sur GitHub Pages à chaque push sur `main` :
+# la démo en ligne suit ce qui est mergé, pas `develop`.
+# Prérequis, une seule fois : Settings → Pages → Source « GitHub Actions ».
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Un seul déploiement à la fois ; celui en cours va au bout plutôt que d'être coupé.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build de la démo
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      # Pages sert le site sous /<nom du dépôt>/, pas à la racine.
+      - name: Build
+        run: npx ng build demo --base-href "/${{ github.event.repository.name }}/"
+
+      # Pages n'a pas de repli SPA : une route Angular rechargée (/form, /import…) tombe
+      # sur 404.html, qui est la démo elle-même et laisse le routeur reprendre la main.
+      - name: Repli SPA
+        run: cp dist/demo/browser/index.html dist/demo/browser/404.html
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist/demo/browser
+
+  deploy:
+    name: Déploiement
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

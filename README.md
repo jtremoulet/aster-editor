@@ -3,6 +3,8 @@
 > Éditeur de texte riche **MIT** sur Tiptap 3 / ProseMirror, framework-agnostic, avec import et export Word de qualité, **modèles de documents et champs de fusion**, et wrapper Angular natif.
 > Tu l'embarques tel quel chez tes clients, sans licence commerciale, et tu le styles par variables CSS.
 > Le moteur et la toolbar sont en TypeScript vanilla ; Angular est le premier wrapper, React et Vue suivront.
+>
+> 🧪 **Démo en ligne** : [jtremoulet.github.io/aster-editor](https://jtremoulet.github.io/aster-editor/) (suit la branche `main`).
 
 ## 🧭 Pourquoi Aster
 

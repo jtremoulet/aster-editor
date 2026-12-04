@@ -6,6 +6,12 @@ Une seule version pour tout le monorepo.
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-04
+
+### Added
+
+- **démo** : la démo Angular est publiée sur **GitHub Pages** à chaque push sur `main` (workflow `demo-pages.yml`) : build avec le chemin de base `/aster-editor/`, copie d'`index.html` en `404.html` pour qu'une route rechargée retombe sur la démo, balise `noindex`. Lien dans le README.
+
 ## [0.9.2] - 2026-11-20
 
 ### Fixed
