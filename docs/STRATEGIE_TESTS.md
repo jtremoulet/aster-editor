@@ -100,20 +100,20 @@ Un survivant se traite comme un finding de revue : il devient un test qui décri
 
 ### Score de départ et seuils visés
 
-Premier passage le 04/12/2026 (0.9.4), sur deux modules du core :
+Premiers passages, le 04/12/2026 (0.9.4) sur deux modules du core, puis le 06/12/2026 sur un module de ui :
 
-| Module                                           | Mutants | Avant   | Après   | Survivants laissés                                                                                                                       |
-| ------------------------------------------------ | ------- | ------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `core/src/extensions/header-footer-variables.ts` | 86      | 87,21 % | 89,53 % | 7 équivalents (nœud texte vide en plus, sortie `innerHTML` identique ; raccourci `html.includes('{{')`), 2 replis `?? ''` inatteignables |
-| `core/src/extensions/page-view-push.ts`          | 102     | 78,43 % | 96,08 % | 3 équivalents (`>` / `>=` sur un maximum, `?.` sur un cache toujours présent), 1 accepté (séparateur de la clé de cache)                 |
-| Total                                            | 188     | 82,45 % | 93,09 % |                                                                                                                                          |
+| Module                                                      | Mutants | Avant   | Après   | Survivants laissés                                                                                                                                                                                                                              |
+| ----------------------------------------------------------- | ------- | ------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `core/src/extensions/header-footer-variables.ts`            | 86      | 87,21 % | 89,53 % | 7 équivalents (nœud texte vide en plus, sortie `innerHTML` identique ; raccourci `html.includes('{{')`), 2 replis `?? ''` inatteignables                                                                                                        |
+| `core/src/extensions/page-view-push.ts`                     | 102     | 78,43 % | 96,08 % | 3 équivalents (`>` / `>=` sur un maximum, `?.` sur un cache toujours présent), 1 accepté (séparateur de la clé de cache)                                                                                                                        |
+| `ui/src/components/paragraph-layout.ts` (06/12/2026, 0.9.5) | 187     | 81,82 % | 94,65 % | 10 équivalents : gardes de `sameAttrValue` redondantes avec la comparaison JSON, `every` / `some` sur un seul autre nœud, raccourci `others.length === 0`, `!== undefined` et `typeof` doublés par la comparaison ou `Number.isFinite` qui suit |
+| Total                                                       | 375     | 82,13 % | 93,87 % |                                                                                                                                                                                                                                                 |
 
-Deux relevés de départ sur les autres paquets, **sans test ajouté** (ils valident la config et ouvrent la suite) :
+Un relevé de départ **sans test ajouté** (il valide la config sur `word` et ouvre la suite) :
 
-| Module                                  | Mutants | Score   | À traiter                                                                                                                                                                               |
-| --------------------------------------- | ------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `word/src/paste/detectors.ts`           | 24      | 75,00 % | 6 survivants sur la garde « chaîne vide ou non-chaîne » des deux détecteurs : équivalents probables (les regex rendent déjà `false`), à confirmer                                       |
-| `ui/src/components/paragraph-layout.ts` | 187     | 81,82 % | 34 survivants, dont de vrais trous : bornes de `isOutOfRange`, comparaison d'attributs `sameAttrValue`, ancre `$` du suffixe d'unité, `preventDefault`, classes et attributs des champs |
+| Module                        | Mutants | Score   | À traiter                                                                                                                                         |
+| ----------------------------- | ------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `word/src/paste/detectors.ts` | 24      | 75,00 % | 6 survivants sur la garde « chaîne vide ou non-chaîne » des deux détecteurs : équivalents probables (les regex rendent déjà `false`), à confirmer |
 
 Seuils visés, **indicatifs** (aucun n'est bloquant, `thresholds.break` est à `null`) :
 

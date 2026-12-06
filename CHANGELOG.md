@@ -6,6 +6,12 @@ Une seule version pour tout le monorepo.
 
 ## [Unreleased]
 
+## [0.9.5] - 2026-12-06
+
+### Added
+
+- **ui** : 8 tests écrits contre les mutants survivants de `components/paragraph-layout.ts` : unité retirée seulement en fin de saisie (`6pt5` refusé), formes que `Number()` accepterait (`0x10`) refusées, attributs indéterminés sur une sélection paragraphe + titre (objets différents, `NaN`), nœud qui lève, Entrée qui valide sans soumettre, classes et attributs des champs, de l'alerte et des cases. Score de mutation du module : 81,82 % → 94,65 %. Aucun changement dans les paquets publiés.
+
 ## [0.9.4] - 2026-12-04
 
 Outillage de test : tests de mutation à la demande, et tests chronométrés qui ne cassent plus sur une machine chargée. Aucun changement dans les paquets publiés.
