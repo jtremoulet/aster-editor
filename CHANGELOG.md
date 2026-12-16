@@ -6,9 +6,13 @@ Une seule version pour tout le monorepo.
 
 ## [Unreleased]
 
-### Fixed
+## [0.10.0] - 2026-12-16
+
+### Added
 
 - **ui** : cadrer l'éditeur dans une hauteur fixe demandait à l'intégrateur de poser lui-même `max-height` et `overflow` sur les bonnes classes. Posé au mauvais endroit (`overflow` sur `.aster`), le défilement coupait les menus de la barre d'outils (titre, police, taille) au bord de l'éditeur, et la barre devait être rendue collante à la main. La variable `--aster-max-height` (héritée, `none` par défaut) suffit maintenant : le défilement est porté par `.aster__content`, la barre d'outils reste en place et ses menus s'ouvrent au-delà des bords. Le plein écran continue d'ignorer cette hauteur, et l'impression de la page hôte aussi : sans quoi le document s'arrêterait à sa portion visible. `.aster__content` devient un conteneur de défilement même sans hauteur fixée : ce qui dépasse y est découpé plutôt que débordé hors de l'éditeur. Les contenus larges courants sont déjà pris en charge en amont (enveloppe de tableau de Tiptap en `overflow-x: auto`, césure des mots longs) et ne changent pas ; le bandeau de recherche, enfant de `.aster`, reste collant au même endroit.
+
+### Fixed
 
 - **ui** : les bulles contextuelles (lien, image, tableau) n'étaient bornées qu'au viewport. Dans un éditeur à hauteur contrainte, où le document défile dans `editor.element`, elles suivaient leur référence au-delà de l'éditeur et se posaient sur la page qui l'accueille : la bulle de tableau recouvrait la barre d'outils puis l'en-tête de l'application. `flip` et `shift` reçoivent désormais la zone de l'éditeur comme borne (croisée avec le viewport par `getClippingRect`), `shift` agit sur les deux axes, et un middleware `hide` pose `aster-bubble--out-of-view` quand la référence a quitté cette zone : la bulle s'efface sans se fermer, et revient telle quelle au défilement retour. Une saisie en cours dans la bulle de lien y survit : l'effacement passe par `visibility` quand personne n'y saisit, pour rester hors du parcours de tabulation, et par `opacity` pendant une saisie, `visibility: hidden` retirant le focus du champ sans le rendre.
 
