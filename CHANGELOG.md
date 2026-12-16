@@ -6,6 +6,35 @@ Une seule version pour tout le monorepo.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-16
+
+### Added
+
+- **ui** : cadrer l'éditeur dans une hauteur fixe demandait à l'intégrateur de poser lui-même `max-height` et `overflow` sur les bonnes classes. Posé au mauvais endroit (`overflow` sur `.aster`), le défilement coupait les menus de la barre d'outils (titre, police, taille) au bord de l'éditeur, et la barre devait être rendue collante à la main. La variable `--aster-max-height` (héritée, `none` par défaut) suffit maintenant : le défilement est porté par `.aster__content`, la barre d'outils reste en place et ses menus s'ouvrent au-delà des bords. Le plein écran continue d'ignorer cette hauteur, et l'impression de la page hôte aussi : sans quoi le document s'arrêterait à sa portion visible. `.aster__content` devient un conteneur de défilement même sans hauteur fixée : ce qui dépasse y est découpé plutôt que débordé hors de l'éditeur. Les contenus larges courants sont déjà pris en charge en amont (enveloppe de tableau de Tiptap en `overflow-x: auto`, césure des mots longs) et ne changent pas ; le bandeau de recherche, enfant de `.aster`, reste collant au même endroit.
+
+### Fixed
+
+- **ui** : les bulles contextuelles (lien, image, tableau) n'étaient bornées qu'au viewport. Dans un éditeur à hauteur contrainte, où le document défile dans `editor.element`, elles suivaient leur référence au-delà de l'éditeur et se posaient sur la page qui l'accueille : la bulle de tableau recouvrait la barre d'outils puis l'en-tête de l'application. `flip` et `shift` reçoivent désormais la zone de l'éditeur comme borne (croisée avec le viewport par `getClippingRect`), `shift` agit sur les deux axes, et un middleware `hide` pose `aster-bubble--out-of-view` quand la référence a quitté cette zone : la bulle s'efface sans se fermer, et revient telle quelle au défilement retour. Une saisie en cours dans la bulle de lien y survit : l'effacement passe par `visibility` quand personne n'y saisit, pour rester hors du parcours de tabulation, et par `opacity` pendant une saisie, `visibility: hidden` retirant le focus du champ sans le rendre.
+
+## [0.9.5] - 2026-12-06
+
+### Added
+
+- **ui** : 8 tests écrits contre les mutants survivants de `components/paragraph-layout.ts` : unité retirée seulement en fin de saisie (`6pt5` refusé), formes que `Number()` accepterait (`0x10`) refusées, attributs indéterminés sur une sélection paragraphe + titre (objets différents, `NaN`), nœud qui lève, Entrée qui valide sans soumettre, classes et attributs des champs, de l'alerte et des cases. Score de mutation du module : 81,82 % → 94,65 %. Aucun changement dans les paquets publiés.
+
+## [0.9.4] - 2026-12-04
+
+Outillage de test : tests de mutation à la demande, et tests chronométrés qui ne cassent plus sur une machine chargée. Aucun changement dans les paquets publiés.
+
+### Added
+
+- **tests** : tests de mutation avec **StrykerJS** (`@stryker-mutator/core` et `@stryker-mutator/vitest-runner` 10.1, Apache-2.0, dev uniquement) sur `core`, `word` et `ui` : `npm run test:mutation -w packages/<paquet> -- --mutate "<fichier>"`, en mode incrémental, hors `npm run check` et hors CI. Config commune `stryker.shared.mjs`, rapports dans `packages/<paquet>/reports/mutation/` (ignorés par git). Mode d'emploi, lecture du rapport, score de départ et seuils visés dans `docs/STRATEGIE_TESTS.md`.
+- **core** : 10 tests écrits contre les mutants survivants de `header-footer-variables.ts` et `page-view-push.ts` (clé et plafond du cache de mesure, images déjà chargées, hôte masqué pendant le chargement, événement tardif, puce au nom invalide, commentaire HTML). Score de mutation des deux modules : 82,45 % → 93,09 %.
+
+### Fixed
+
+- **tests** : les tests chronométrés comparaient une durée mesurée une fois à un seuil absolu et cassaient sous charge (CI de `develop` : 137 ms pour un seuil de 100 sur la pagination de 4 000 paragraphes, 2 467 ms pour 2 000 sur l'import de 100 pages). Les 25 mesures de `core`, `word` et `ui` passent par `withinBudget` (`testing/perf.ts`) : meilleur de trois essais, budgets recalibrés à cinq fois au moins la durée relevée dans la suite complète, doublés en CI (`ASTER_PERF_FACTOR`). Une régression de complexité, qui multiplie la durée par dix ou plus, reste détectée.
+
 ## [0.9.3] - 2026-12-04
 
 ### Added

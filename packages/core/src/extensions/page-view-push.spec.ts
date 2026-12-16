@@ -96,6 +96,7 @@ describe('mesure dans le DOM', () => {
     expect(probe?.className).toBe('aster-page-header');
     expect(probe?.style.width).toBe('159.2mm');
     expect(probe?.style.visibility).toBe('hidden');
+    expect(probe?.getAttribute('aria-hidden')).toBe('true');
     expect(probe?.style.maxHeight).toBe('none');
     expect(host.childElementCount).toBe(0);
     expect(measure('headers', '<p>En-tête</p>', 159.2)).toBeCloseTo(25.4);
@@ -133,6 +134,122 @@ describe('mesure dans le DOM', () => {
     expect(rect.mock.calls.length).toBe(calls);
     expect(other.childElementCount).toBe(0);
     other.remove();
+  });
+
+  /** Mesure montée sur un hôte neuf (cache vide), dont la hauteur rendue est pilotée par le test. */
+  function harness(onInvalidate?: () => void) {
+    const state = { heightPx: 96, probes: [] as HTMLElement[] };
+    const rect = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        state.probes.push(this);
+        return new DOMRect(0, 0, 600, state.heightPx);
+      });
+    const target = document.createElement('div');
+    const measure = createDomHeaderFooterMeasure(target, classNames, onInvalidate);
+    /** Images du premier témoin : ce sont elles qui reçoivent `load` et `error`. */
+    const images = (): HTMLImageElement[] =>
+      Array.from(state.probes[0]?.querySelectorAll('img') ?? []);
+    return { state, rect, target, measure, images };
+  }
+
+  it('la police, le corps et l’interligne de l’hôte font partie de la clé du cache', () => {
+    const { rect, target, measure } = harness();
+    measure('headers', '<p>x</p>', 100);
+    measure('headers', '<p>x</p>', 100);
+    expect(rect).toHaveBeenCalledTimes(1);
+    // Un corps plus grand change la hauteur d'un même HTML : la mesure connue ne vaut plus.
+    target.style.setProperty('--aster-page-font-size', '14pt');
+    measure('headers', '<p>x</p>', 100);
+    expect(rect).toHaveBeenCalledTimes(2);
+    target.style.setProperty('--aster-page-font-family', 'Georgia');
+    measure('headers', '<p>x</p>', 100);
+    expect(rect).toHaveBeenCalledTimes(3);
+    target.style.setProperty('--aster-page-default-line-height', '2');
+    measure('headers', '<p>x</p>', 100);
+    measure('headers', '<p>x</p>', 100);
+    expect(rect).toHaveBeenCalledTimes(4);
+  });
+
+  it('le cache d’un hôte repart de zéro à la 201e mesure, pas avant', () => {
+    const { rect, measure } = harness();
+    for (let index = 0; index < 200; index += 1) measure('headers', `<p>${index}</p>`, 100);
+    expect(rect).toHaveBeenCalledTimes(200);
+    // 200 entrées : tout est encore connu, la première comme la dernière.
+    measure('headers', '<p>0</p>', 100);
+    measure('headers', '<p>199</p>', 100);
+    expect(rect).toHaveBeenCalledTimes(200);
+    // La 201e vide le cache avant de s'y ranger : les anciennes sont remesurées, pas elle.
+    measure('headers', '<p>200</p>', 100);
+    expect(rect).toHaveBeenCalledTimes(201);
+    measure('headers', '<p>200</p>', 100);
+    expect(rect).toHaveBeenCalledTimes(201);
+    measure('headers', '<p>0</p>', 100);
+    expect(rect).toHaveBeenCalledTimes(202);
+  });
+
+  it('une image déjà chargée (ou sans source) n’est pas attendue : son événement ne remesure rien', () => {
+    const onInvalidate = vi.fn();
+    const { state, rect, measure, images } = harness(onInvalidate);
+    measure('headers', '<p><img></p>', 100);
+    expect(images()).toHaveLength(1);
+    expect(images()[0]?.complete).toBe(true);
+    state.heightPx = 192;
+    images()[0]?.dispatchEvent(new Event('load'));
+    images()[0]?.dispatchEvent(new Event('error'));
+    expect(rect).toHaveBeenCalledTimes(1);
+    expect(onInvalidate).not.toHaveBeenCalled();
+  });
+
+  it('images chargées sans changement de hauteur : remesuré, mais l’appelant n’est pas prévenu', () => {
+    const onInvalidate = vi.fn();
+    const { rect, measure, images } = harness(onInvalidate);
+    measure('headers', '<p><img src="a.png"></p>', 100);
+    images()[0]?.dispatchEvent(new Event('load'));
+    expect(rect).toHaveBeenCalledTimes(2);
+    expect(onInvalidate).not.toHaveBeenCalled();
+  });
+
+  it('images chargées pendant que l’hôte est masqué (hauteur 0) : la mesure connue est gardée', () => {
+    const onInvalidate = vi.fn();
+    const { state, rect, measure, images } = harness(onInvalidate);
+    expect(measure('headers', '<p><img src="a.png"></p>', 100)).toBeCloseTo(25.4);
+    state.heightPx = 0;
+    images()[0]?.dispatchEvent(new Event('load'));
+    expect(rect).toHaveBeenCalledTimes(2);
+    expect(onInvalidate).not.toHaveBeenCalled();
+    // Le cache n'a pas été écrasé par 0 : pas de nouveau témoin, la hauteur d'avant.
+    expect(measure('headers', '<p><img src="a.png"></p>', 100)).toBeCloseTo(25.4);
+    expect(rect).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['load', 'error'])(
+    'un second « %s » de la même image ne remesure pas une deuxième fois',
+    (type) => {
+      const onInvalidate = vi.fn();
+      const { state, rect, measure, images } = harness(onInvalidate);
+      measure('headers', '<p><img src="a.png"></p>', 100);
+      state.heightPx = 192;
+      images()[0]?.dispatchEvent(new Event(type));
+      expect(onInvalidate).toHaveBeenCalledTimes(1);
+      state.heightPx = 288;
+      images()[0]?.dispatchEvent(new Event(type));
+      expect(rect).toHaveBeenCalledTimes(2);
+      expect(onInvalidate).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('sans rappel onInvalidate, la remesure après chargement retient la hauteur sans erreur', () => {
+    const errors = vi.fn();
+    window.addEventListener('error', errors);
+    const { state, rect, measure, images } = harness();
+    measure('headers', '<p><img src="a.png"></p>', 100);
+    state.heightPx = 192;
+    images()[0]?.dispatchEvent(new Event('load'));
+    window.removeEventListener('error', errors);
+    expect(errors).not.toHaveBeenCalled();
+    expect(measure('headers', '<p><img src="a.png"></p>', 100)).toBeCloseTo(50.8);
+    expect(rect).toHaveBeenCalledTimes(2);
   });
 
   it('une hauteur nulle (hôte masqué) n’est pas mise en cache : la demande suivante remesure', () => {

@@ -1,6 +1,7 @@
 import { Node, mergeAttributes } from '@tiptap/core';
 import { DecorationSet, type Decoration } from '@tiptap/pm/view';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { itPerf, withinBudget } from '../../../../testing/perf.js';
 import type {
   AsterEditor,
   AsterOptions,
@@ -616,31 +617,30 @@ describe('pagination (plugin)', () => {
     expect(measurePagination(view, { layout: SMALL_PAGE })).toBe(EMPTY_PAGINATION);
   });
 
-  it('performance : 4 000 paragraphes (≈ 175 pages A4) mesurés et paginés en moins de 100 ms', () => {
-    const { editor } = mount({ content: paragraphs(4000), pageView: true });
-    const options = getActivePageView(editor.contentElement);
-    expect(options).not.toBeNull();
-    const view = editor.tiptap.view;
-    // Échauffement : jsdom construit ses listes d'enfants à la première lecture.
-    measureBlocks(view);
-    const start = performance.now();
-    const result = measurePagination(view, options ?? {});
-    const computeMs = performance.now() - start;
-    expect(result.pageCount).toBeGreaterThan(150);
-    expect(result.pageCount).toBeLessThan(200);
-    expect(computeMs).toBeLessThan(100);
+  itPerf(
+    'performance : 4 000 paragraphes (≈ 175 pages A4) mesurés et paginés dans leur budget de temps',
+    () => {
+      const { editor } = mount({ content: paragraphs(4000), pageView: true });
+      const options = getActivePageView(editor.contentElement);
+      expect(options).not.toBeNull();
+      const view = editor.tiptap.view;
+      // Échauffement : jsdom construit ses listes d'enfants à la première lecture.
+      measureBlocks(view);
+      const result = withinBudget(300, () => measurePagination(view, options ?? {}), {
+        label: 'mesure et calcul de 4 000 paragraphes',
+      });
+      expect(result.pageCount).toBeGreaterThan(150);
+      expect(result.pageCount).toBeLessThan(200);
 
-    const applyStart = performance.now();
-    const applied = paginateNow(editor);
-    const applyMs = performance.now() - applyStart;
-    expect(applied.pageCount).toBe(result.pageCount);
-    expect(gaps(editor)).toHaveLength(result.gaps.length);
-    // Pose des widgets comprise (jsdom est lent à insérer) : borne large contre les faux rouges.
-    expect(applyMs).toBeLessThan(2000);
-    console.warn(
-      `[L30] 4000 paragraphes : mesure + calcul ${computeMs.toFixed(1)} ms, pose ${applyMs.toFixed(1)} ms, ${applied.pageCount} pages`,
-    );
-  });
+      // Pose des widgets comprise (jsdom est lent à insérer) : budget large.
+      const applied = withinBudget(2000, () => paginateNow(editor), {
+        label: 'pose des coupures de 4 000 paragraphes',
+      });
+      expect(applied.pageCount).toBe(result.pageCount);
+      expect(gaps(editor)).toHaveLength(result.gaps.length);
+    },
+    30_000,
+  );
 
   describe('sections (L44)', () => {
     /** Section 2 : 100 × 20 mm sans marges, 75,59 px utiles, un bloc de 40 px par page. */

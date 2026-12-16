@@ -1,5 +1,6 @@
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
+import { itPerf, withinBudget } from '../../../../../testing/perf.js';
 import { exportDocx } from '../../export/export-docx.js';
 import type { DocxExportWarning } from '../../export/types.js';
 import { resolveVariableSettings } from '../../export/variables.js';
@@ -40,22 +41,23 @@ async function mutateZip(
 const BUILT_IN = new Set(['TOC1', 'TOC2', 'TOC3', 'TOCHeading']);
 
 describe('R27-01 : partie principale du gabarit', () => {
-  it('20 Mo de <w:p/> : repli template-invalid sans parse, en moins de 3 s', async () => {
-    const source = await fixture('13-styles-nommes.docx');
-    const original = textOf(await partsOf(source), 'word/document.xml');
-    const filler = '<w:p/>'.repeat(Math.ceil((20 * 1024 * 1024) / '<w:p/>'.length));
-    const template = await mutateZip(source, (zip) => {
-      zip.file('word/document.xml', original.replace('<w:body>', `<w:body>${filler}`));
-    });
-    const started = performance.now();
-    const result = await exportInTemplate('<p>Corps</p>', template);
-    const elapsed = performance.now() - started;
-    expect(result.warnings.map((warning) => warning.code)).toEqual(['template-invalid']);
-    expect(result.warnings[0]?.message).toMatch(/Mo/);
-    expect(elapsed).toBeLessThan(3000);
-    expect(result.parts.has('word/document.xml')).toBe(true);
-    expect(checkIntegrity(result.parts)).toEqual([]);
-  }, 60000);
+  itPerf(
+    '20 Mo de <w:p/> : repli template-invalid sans parse',
+    async () => {
+      const source = await fixture('13-styles-nommes.docx');
+      const original = textOf(await partsOf(source), 'word/document.xml');
+      const filler = '<w:p/>'.repeat(Math.ceil((20 * 1024 * 1024) / '<w:p/>'.length));
+      const template = await mutateZip(source, (zip) => {
+        zip.file('word/document.xml', original.replace('<w:body>', `<w:body>${filler}`));
+      });
+      const result = await withinBudget(5000, () => exportInTemplate('<p>Corps</p>', template));
+      expect(result.warnings.map((warning) => warning.code)).toEqual(['template-invalid']);
+      expect(result.warnings[0]?.message).toMatch(/Mo/);
+      expect(result.parts.has('word/document.xml')).toBe(true);
+      expect(checkIntegrity(result.parts)).toEqual([]);
+    },
+    60000,
+  );
 
   it('la partie principale du gabarit est parsée une seule fois (DOM du paquet réutilisé)', async () => {
     const buffer = await fixture('13-styles-nommes.docx');

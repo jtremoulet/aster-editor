@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { withinBudget } from '../../../../../testing/perf.js';
 import { importDocx } from '../import-docx.js';
 import { buildDocx, run as runXml, W_NS } from '../preprocess/minimal-docx.js';
 import { MAX_COLUMNS, convertTable } from './tables.js';
@@ -247,11 +248,9 @@ describe('convertTable', () => {
   });
 
   it('R25-01 : gridSpan géant plafonné à 63 sans grille, aux colonnes restantes avec grille', async () => {
-    const started = performance.now();
-    const html = await convert(
-      `<w:tbl>${row(cell('A', '<w:gridSpan w:val="100000000"/>') + cell('B'))}</w:tbl>`,
+    const html = await withinBudget(1000, () =>
+      convert(`<w:tbl>${row(cell('A', '<w:gridSpan w:val="100000000"/>') + cell('B'))}</w:tbl>`),
     );
-    expect(performance.now() - started).toBeLessThan(1000);
     expect(html).toContain(`<td colspan="${String(MAX_COLUMNS)}"><p>A</p></td><td><p>B</p></td>`);
     const gridded = await convert(
       '<w:tbl><w:tblGrid><w:gridCol w:w="1500"/><w:gridCol w:w="1500"/><w:gridCol w:w="1500"/></w:tblGrid>' +
@@ -268,7 +267,7 @@ describe('convertTable', () => {
         '</w:tbl>',
     );
     expect(beyond).toContain('<td colwidth="100"><p>A</p></td><td><p>B</p></td>');
-  });
+  }, 20_000);
 
   it('R25-08 : gridSpan au-delà de la grille plafonné ; continuation d’une autre largeur non fusionnée', async () => {
     const over = await convert(

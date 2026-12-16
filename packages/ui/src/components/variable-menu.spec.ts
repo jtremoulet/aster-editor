@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { withinBudget } from '../../../../testing/perf.js';
 import type { AsterVariable } from '@aster-editor/core';
 import {
   createMockEditor,
@@ -154,11 +155,10 @@ describe('createVariableMenu', () => {
     mount({ variables: many });
     open();
     expect(items().length).toBe(200);
-    const start = performance.now();
-    for (let i = 0; i < 20; i += 1) widget.update();
-    const elapsed = performance.now() - start;
+    withinBudget(100, () => {
+      for (let i = 0; i < 20; i += 1) widget.update();
+    });
     expect(items().length).toBe(200);
-    expect(elapsed, `${elapsed.toFixed(1)} ms`).toBeLessThan(100);
   });
 
   it('propose « Nouvelle variable… » et valide le nom saisi', () => {

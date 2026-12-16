@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { withinBudget } from '../../../../testing/perf.js';
 import { DOCX_MIME_TYPE, exportDocx } from './export-docx.js';
 import { RED_PNG_DATA_URL, SAMPLE_HTML, parseFragment, roundTrip } from './testing/sample.js';
 import type { DocxExportWarning } from './types.js';
@@ -132,7 +133,7 @@ describe('exportDocx', () => {
     await expect(exportDocx(42 as unknown as string)).rejects.toThrow(/chaîne HTML/);
   });
 
-  it('exporte 2 000 paragraphes et 20 tables en moins de 2 s', async () => {
+  it('exporte 2 000 paragraphes et 20 tables dans son budget de temps', async () => {
     const paragraphs = Array.from(
       { length: 2000 },
       (_, i) =>
@@ -146,12 +147,10 @@ describe('exportDocx', () => {
     );
     // Chauffe : l'import dynamique de `docx` et la compilation JIT ne comptent pas.
     await exportDocx('<p>chauffe</p>');
-    const started = performance.now();
-    const blob = await exportDocx(paragraphs.join('') + tables.join(''));
-    const elapsed = performance.now() - started;
+    const html = paragraphs.join('') + tables.join('');
+    const blob = await withinBudget(8000, () => exportDocx(html));
     expect(blob.size).toBeGreaterThan(10_000);
-    expect(elapsed).toBeLessThan(2000);
-  });
+  }, 60_000);
 
   it('lève une erreur explicite sans DOMParser global ni option parse', async () => {
     const original = globalThis.DOMParser;

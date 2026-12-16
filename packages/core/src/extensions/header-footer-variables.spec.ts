@@ -101,6 +101,22 @@ describe('variables dans les en-têtes et pieds de page', () => {
     );
   });
 
+  it('un {{nom}} à l’intérieur d’une puce n’est pas rechipé, même si la puce a un nom invalide', () => {
+    mounted = mountEditor({ variables: { values: { x: 'valeur' } } });
+    // La puce au nom invalide est laissée telle quelle : son texte ne doit pas être visité.
+    const invalid = '<p><span data-aster-variable="a b">{{x}}</span></p>';
+    expect(displayHeaderFooterHtml(invalid, mounted.editor)).toBe(invalid);
+  });
+
+  it('un commentaire HTML à côté d’un {{nom}} est conservé et ne casse pas le parcours', () => {
+    mounted = mountEditor({ variables: { values: { x: 'valeur' } } });
+    const template = document.createElement('template');
+    template.innerHTML = displayHeaderFooterHtml('<p><!-- note -->{{x}} fin</p>', mounted.editor);
+    expect(template.content.textContent).toBe('valeur fin');
+    expect(template.innerHTML).toContain('<!-- note -->');
+    expect(shown(template.content.firstElementChild)).toEqual(['valeur|resolved|{{x}}']);
+  });
+
   it('l’hôte est associé à son éditeur, et oublié à la destruction', () => {
     mounted = mountEditor();
     expect(headerFooterVariablesOf(mounted.element)).toBe(mounted.editor);

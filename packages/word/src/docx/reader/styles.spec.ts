@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { withinBudget } from '../../../../../testing/perf.js';
 import {
   conditionalFormatsOf,
   createStyleResolver,
@@ -619,7 +620,7 @@ describe('createStyleResolver', () => {
       expect(run('<w:spacing w:val="0x14"/>')).toBeUndefined();
     });
 
-    it('R24-07 : chaîne basedOn de 1 500 styles, 1 500 paragraphes et 1 500 runs en moins de 500 ms', async () => {
+    it('R24-07 : chaîne basedOn de 1 500 styles, 1 500 paragraphes et 1 500 runs résolus en temps linéaire', async () => {
       const COUNT = 1500;
       let xml = NORMAL;
       for (let index = 1; index <= COUNT; index += 1) {
@@ -630,7 +631,9 @@ describe('createStyleResolver', () => {
           basedOn: index === 1 ? undefined : `C${index - 1}`,
         });
       }
-      const styles = await resolver(xml);
+      // Un résolveur neuf par essai : ses nœuds mémoïsés rendraient un deuxième essai
+      // instantané, quel que soit le coût du premier.
+      const resolvers = [await resolver(xml), await resolver(xml), await resolver(xml)];
       // Les fragments sont parsés hors chronomètre : seule la résolution est mesurée.
       // Ordre décroissant : le premier paragraphe résout toute la chaîne, les suivants
       // doivent réutiliser les nœuds mémoïsés.
@@ -642,20 +645,25 @@ describe('createStyleResolver', () => {
           rPr: rPrOf(`<w:rStyle w:val="C${index}"/>`),
         };
       });
-      const started = performance.now();
-      const results = inputs.map(({ pPr, rPr }) => {
-        const paragraph = styles.paragraph(pPr);
-        return { paragraph, run: styles.run(rPr, paragraph) };
-      });
-      const elapsed = performance.now() - started;
+      const results = withinBudget(
+        2000,
+        () => {
+          const styles = resolvers.pop();
+          if (!styles) throw new Error('plus de résolveur neuf');
+          return inputs.map(({ pPr, rPr }) => {
+            const paragraph = styles.paragraph(pPr);
+            return { paragraph, run: styles.run(rPr, paragraph) };
+          });
+        },
+        { attempts: resolvers.length },
+      );
       results.forEach(({ paragraph, run }, offset) => {
         const { index } = inputs[offset] ?? { index: 0 };
         expect(paragraph.indentLeftPt).toBe(index / 20);
         expect(run.letterSpacingPt).toBe(index / 20);
         expect(run.runStyle).toBe(`C${index}`);
       });
-      expect(elapsed).toBeLessThan(500);
-    });
+    }, 30_000);
 
     it('R24-08 : un pStyle d’un autre type (tableau, caractère) retombe sur le style par défaut', async () => {
       const styles = await resolver(

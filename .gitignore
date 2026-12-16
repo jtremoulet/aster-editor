@@ -1,6 +1,11 @@
 node_modules/
 dist/
 coverage/
+
+# StrykerJS : bac à sable et rapports de mutation (régénérés par npm run test:mutation)
+.stryker-tmp*/
+**/reports/mutation/
+
 .angular/
 *.log
 .DS_Store

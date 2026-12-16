@@ -1,17 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { withinBudget } from '../../../../testing/perf.js';
 import { untyped } from '../testing/untyped.js';
 import { isGoogleDocsHtml, isWordHtml } from './detectors.js';
 
 const fixture = (name: string): string =>
   readFileSync(`${import.meta.env.ASTER_FIXTURES}word-html/${name}.html`, 'utf8');
-
-/** Durée d'exécution d'une fonction synchrone, en millisecondes. */
-const ms = (fn: () => unknown): number => {
-  const started = performance.now();
-  fn();
-  return performance.now() - started;
-};
 
 const BROWSER_HTML = '<meta charset="utf-8"><p style="color:red">Du HTML de navigateur</p>';
 
@@ -43,8 +37,7 @@ describe('isWordHtml', () => {
   it('reste linéaire sur un <meta ProgId jamais fermé : 1 Mo en moins de 100 ms (W-1)', () => {
     const hostile = '<meta ' + 'name=ProgId content=y '.repeat(46_000);
     expect(hostile.length).toBeGreaterThan(1_000_000);
-    const elapsed = ms(() => isWordHtml(hostile));
-    expect(elapsed).toBeLessThan(100);
+    withinBudget(100, () => isWordHtml(hostile));
   });
 });
 

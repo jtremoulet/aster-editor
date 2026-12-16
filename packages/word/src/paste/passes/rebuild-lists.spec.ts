@@ -1,14 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { withinBudget } from '../../../../../testing/perf.js';
 import { runPass } from '../../testing/html-compare.js';
 import type { ListLevelDeclaration } from '../types.js';
 import { parseListFormats, rebuildLists } from './rebuild-lists.js';
-
-/** Durée d'exécution d'une fonction synchrone, en millisecondes. */
-const ms = (fn: () => unknown): number => {
-  const started = performance.now();
-  fn();
-  return performance.now() - started;
-};
 
 /** Paragraphe de liste Word minimal : niveau, marqueur et texte. */
 const item = (list: string, level: number, marker: string, text: string, lfo = 1): string =>
@@ -52,8 +46,7 @@ describe('parseListFormats', () => {
   it('reste linéaire sur une accolade jamais fermée : 1 Mo en moins de 100 ms (W-2)', () => {
     const hostile = '@list l0:level1 {'.repeat(60_000);
     expect(hostile.length).toBeGreaterThan(1_000_000);
-    const elapsed = ms(() => parseListFormats(hostile));
-    expect(elapsed).toBeLessThan(100);
+    withinBudget(100, () => parseListFormats(hostile));
   });
 });
 

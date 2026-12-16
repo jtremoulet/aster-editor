@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { withinBudget } from '../../../../testing/perf.js';
 import * as publicApi from '../index.js';
 import { createMockEditor } from '../testing/mock-editor.js';
 import {
@@ -7,9 +8,11 @@ import {
   MAX_PARAGRAPH_PT,
   MIN_BORDER_WIDTH_PT,
   canEditBlockLayout,
+  createAlert,
   createCheckbox,
   createNumberField,
   currentBlockLayout,
+  fieldSuffix,
   formatNumber,
   isOutOfRange,
   numberInputValue,
@@ -17,6 +20,7 @@ import {
   readFlag,
   readNumber,
   setBlockLayout,
+  submitOnEnter,
   unsetBlockLayout,
 } from './paragraph-layout.js';
 
@@ -62,6 +66,33 @@ describe('paragraph-layout (helpers partagés)', () => {
     expect(currentBlockLayout(editor)).toEqual({});
   });
 
+  it('currentBlockLayout lit le titre quand seul le nœud paragraphe lève', () => {
+    const editor = createMockEditor();
+    editor.tiptap.getAttributes = (name) => {
+      if (name === 'paragraph') throw new Error('no schema');
+      return { level: 2, lineHeight: 1.5 };
+    };
+    expect(currentBlockLayout(editor)).toEqual({ level: 2, lineHeight: 1.5 });
+  });
+
+  it('sélection paragraphe + titre : des objets différents, ou NaN face à un attribut non posé, sont indéterminés', () => {
+    const editor = createMockEditor();
+    editor.attributes.set('paragraph', {
+      borders: [{ side: 'top', style: 'solid', widthPt: 1, color: '#000000' }],
+      indentLeftPt: Number.NaN,
+      // Deux nombres non finis distincts : JSON les rend tous deux en `null`.
+      indentRightPt: Number.NaN,
+      spacingAfterPt: 8,
+    });
+    editor.attributes.set('heading', {
+      borders: [{ side: 'bottom', style: 'solid', widthPt: 1, color: '#000000' }],
+      indentLeftPt: null,
+      indentRightPt: Number.POSITIVE_INFINITY,
+      spacingAfterPt: 8,
+    });
+    expect(currentBlockLayout(editor)).toEqual({ spacingAfterPt: 8 });
+  });
+
   it('readNumber et readFlag ignorent les valeurs absentes ou d’un autre type', () => {
     const record = { a: 1.5, b: '2', c: null, d: Number.NaN, e: true, f: 'true' };
     expect(readNumber(record, 'a')).toBe(1.5);
@@ -88,6 +119,13 @@ describe('paragraph-layout (helpers partagés)', () => {
     expect(parseNumberInput('5.')).toBe(5);
   });
 
+  it('parseNumberInput ne retire l’unité qu’en fin de saisie et refuse les formes que Number() accepterait', () => {
+    expect(parseNumberInput('6pt5')).toBe('invalid');
+    expect(parseNumberInput('1 mm 2')).toBe('invalid');
+    expect(parseNumberInput('0x10')).toBe('invalid');
+    expect(parseNumberInput('0b11')).toBe('invalid');
+  });
+
   it('R26-05 (F6) : parseNumberInput accepte la notation exposant comme <input type="number">', () => {
     expect(parseNumberInput('1e3')).toBe(1000);
     expect(parseNumberInput('1E3')).toBe(1000);
@@ -100,10 +138,8 @@ describe('paragraph-layout (helpers partagés)', () => {
 
   it('R26-05 : parseNumberInput rejette une saisie longue invalide en temps linéaire', () => {
     const input = `${'1'.repeat(60_000)}x`;
-    const start = performance.now();
-    expect(parseNumberInput(input)).toBe('invalid');
     // Regex quadratique d'origine : 782 ms sur cette entrée ; corrigée : < 1 ms.
-    expect(performance.now() - start).toBeLessThan(100);
+    expect(withinBudget(100, () => parseNumberInput(input))).toBe('invalid');
   });
 
   it('R26-04 : bornes Word exportées et isOutOfRange', () => {
@@ -185,5 +221,58 @@ describe('paragraph-layout (helpers partagés)', () => {
     expect(check.wrapper.textContent).toBe('Garder');
     expect(check.input.checked).toBe(true);
     expect(check.input.classList.contains('keep')).toBe(true);
+  });
+
+  it('createNumberField pose les classes du thème et les aides de saisie, sans attribut pour une option absente', () => {
+    const { wrapper, input } = createNumberField({ id: 'f3', label: 'Après', value: 2 });
+    expect(wrapper.className).toBe('aster-dialog__field');
+    expect(wrapper.querySelector('label')?.className).toBe('aster-dialog__label');
+    expect(input.className).toBe('aster-dialog__input aster-dialog__input--number');
+    expect(input.getAttribute('autocomplete')).toBe('off');
+    expect(input.getAttribute('inputmode')).toBe('decimal');
+    expect(input.hasAttribute('min')).toBe(false);
+    expect(input.hasAttribute('max')).toBe(false);
+    expect(input.hasAttribute('placeholder')).toBe(false);
+  });
+
+  it('createCheckbox pose les classes du thème, avec ou sans classe additionnelle', () => {
+    const plain = createCheckbox('Garder', false);
+    expect(plain.wrapper.className).toBe('aster-dialog__check');
+    expect(plain.input.className).toBe('aster-dialog__checkbox');
+    expect(plain.input.type).toBe('checkbox');
+    expect(plain.input.checked).toBe(false);
+    expect(createCheckbox('Garder', true, 'keep').input.className).toBe(
+      'aster-dialog__checkbox keep',
+    );
+  });
+
+  it('submitOnEnter : Entrée valide le dialogue sans soumettre de formulaire, les autres touches passent', () => {
+    const first = document.createElement('input');
+    const second = document.createElement('input');
+    let submitted = 0;
+    submitOnEnter([first, second], () => {
+      submitted += 1;
+    });
+    const press = (target: HTMLElement, key: string): KeyboardEvent => {
+      const event = new KeyboardEvent('keydown', { key, cancelable: true });
+      target.dispatchEvent(event);
+      return event;
+    };
+    expect(press(first, 'a').defaultPrevented).toBe(false);
+    expect(submitted).toBe(0);
+    expect(press(first, 'Enter').defaultPrevented).toBe(true);
+    expect(press(second, 'Enter').defaultPrevented).toBe(true);
+    expect(submitted).toBe(2);
+  });
+
+  it('createAlert rend une zone role="alert" masquée, à la classe du thème', () => {
+    const alert = createAlert();
+    expect(alert.className).toBe('aster-dialog__error');
+    expect(alert.getAttribute('role')).toBe('alert');
+    expect(alert.getAttribute('hidden')).toBe('');
+  });
+
+  it('fieldSuffix rend un suffixe court utilisable dans un id', () => {
+    for (let i = 0; i < 20; i += 1) expect(fieldSuffix()).toMatch(/^[a-z0-9]{1,6}$/);
   });
 });

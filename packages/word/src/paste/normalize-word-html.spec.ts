@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { withinBudget } from '../../../../testing/perf.js';
 import { normalizeHtmlForCompare, parseHtml } from '../testing/html-compare.js';
 import { untyped } from '../testing/untyped.js';
 import { defaultParse, extractFragment, normalizeWordHtml } from './normalize-word-html.js';
@@ -238,9 +239,7 @@ describe('extractFragment', () => {
     );
     expect(extractFragment('<!--StartFragment--><p>x</p>')).toBe('<!--StartFragment--><p>x</p>');
     const hostile = '<!--StartFragment-->' + '<'.repeat(500_000) + '>';
-    const started = performance.now();
-    expect(extractFragment(hostile)).toBe(hostile);
-    expect(performance.now() - started).toBeLessThan(100);
+    expect(withinBudget(100, () => extractFragment(hostile))).toBe(hostile);
   });
 });
 
