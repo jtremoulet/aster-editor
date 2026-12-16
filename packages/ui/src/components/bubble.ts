@@ -1,5 +1,5 @@
 import type { AsterEditor, Unsubscribe } from '@aster-editor/core';
-import { computePosition, flip, offset, shift } from '@floating-ui/dom';
+import { computePosition, flip, hide as hideWhenOutOfView, offset, shift } from '@floating-ui/dom';
 import type { Placement, ReferenceElement } from '@floating-ui/dom';
 import type { ToolbarWidget } from '../types.js';
 import { clear, el } from '../utils/dom.js';
@@ -10,6 +10,9 @@ const BUBBLE_OFFSET = 6;
 
 /** Marge gardée entre la bulle et le bord du viewport, en pixels. */
 const VIEWPORT_PADDING = 8;
+
+/** Classe portée par une bulle dont la référence a quitté la zone visible de l'éditeur. */
+export const BUBBLE_OUT_OF_VIEW_CLASS = 'aster-bubble--out-of-view';
 
 /** Bulle contextuelle montée sur un éditeur. */
 export interface Bubble extends ToolbarWidget {
@@ -83,9 +86,10 @@ export function selectionReference(editor: AsterEditor): ReferenceElement {
 /**
  * Bulle contextuelle flottante : montée dans `editor.element` en `position: fixed`
  * (héritage des variables de thème), positionnée avec `@floating-ui/dom` contre un
- * élément de référence (`offset` + `flip` + `shift` dans le viewport), repositionnée
- * au défilement et à chaque `selectionChange`. Affichée quand `shouldShow` est vrai,
- * cachée sinon, en lecture seule (vue source comprise) et à la destruction.
+ * élément de référence (`offset` + `flip` + `shift`, dans le viewport comme dans la zone
+ * de l'éditeur), repositionnée au défilement et à chaque `selectionChange`. Affichée quand
+ * `shouldShow` est vrai, cachée sinon, en lecture seule (vue source comprise) et à la
+ * destruction. Effacée tant que sa référence a défilé hors de la zone de l'éditeur.
  *
  * La bulle ne vole jamais le focus : ses boutons viennent de `createPlainButton`
  * (`mousedown` neutralisé) et rien n'est focalisé à l'ouverture. Seule une saisie
@@ -99,18 +103,38 @@ export function createBubble(editor: AsterEditor, options: BubbleOptions): Bubbl
   let opened = false;
   let renderedKey: string | null = null;
   let positioning: Promise<void> = Promise.resolve();
+  // Deux calculs de position peuvent se résoudre dans le désordre : seul le dernier demandé écrit,
+  // sans quoi un résultat périmé laisserait la bulle effacée alors que sa référence est revenue.
+  let lastRequest = 0;
 
   const reposition = (): Promise<void> => {
     if (!opened) return Promise.resolve();
+    // La zone de l'éditeur borne la bulle autant que le viewport : un intégrateur qui contraint la
+    // hauteur du contenu y fait défiler le document, et une bulle en `position: fixed` n'est
+    // clippée par aucun ancêtre. Sans cette borne, elle suivait sa référence au-delà de l'éditeur
+    // et se posait sur la page qui l'accueille. `getClippingRect` croise la borne avec le viewport.
+    const boundary = editor.element;
+    const request = (lastRequest += 1);
     const run = computePosition(options.reference(), element, {
       strategy: 'fixed',
       placement: options.placement,
-      middleware: [offset(BUBBLE_OFFSET), flip(), shift({ padding: VIEWPORT_PADDING })],
+      middleware: [
+        offset(BUBBLE_OFFSET),
+        flip({ boundary }),
+        shift({ padding: VIEWPORT_PADDING, crossAxis: true, boundary }),
+        hideWhenOutOfView({ strategy: 'referenceHidden', boundary }),
+      ],
     })
-      .then(({ x, y }) => {
-        if (!opened) return;
+      .then(({ x, y, middlewareData }) => {
+        if (!opened || request !== lastRequest) return;
         element.style.left = `${Math.round(x)}px`;
         element.style.top = `${Math.round(y)}px`;
+        // Référence défilée hors de l'éditeur : la bulle s'efface sans se fermer, elle revient
+        // telle quelle quand le document est redéfilé.
+        element.classList.toggle(
+          BUBBLE_OUT_OF_VIEW_CLASS,
+          middlewareData.hide?.referenceHidden === true,
+        );
       })
       .catch(() => undefined);
     positioning = run;
@@ -126,6 +150,7 @@ export function createBubble(editor: AsterEditor, options: BubbleOptions): Bubbl
     opened = false;
     renderedKey = null;
     element.setAttribute('hidden', '');
+    element.classList.remove(BUBBLE_OUT_OF_VIEW_CLASS);
     clear(element);
     window.removeEventListener('scroll', onScroll, true);
     window.removeEventListener('resize', onScroll);

@@ -28,6 +28,19 @@
   display: none;
 }
 
+/* Référence défilée hors de la zone visible de l'éditeur : la bulle s'efface sans se fermer,
+   et revient telle quelle quand le document est redéfilé. Masquée pour de bon quand personne n'y
+   saisit, pour sortir du parcours de tabulation ; seulement rendue transparente pendant une saisie,
+   car `visibility: hidden` retire le focus du champ et ne le rend pas au retour en vue. */
+.aster-bubble--out-of-view:not(:focus-within) {
+  visibility: hidden;
+}
+
+.aster-bubble--out-of-view:focus-within {
+  opacity: 0;
+  pointer-events: none;
+}
+
 .aster-bubble__separator {
   flex: 0 0 auto;
   width: 1px;
