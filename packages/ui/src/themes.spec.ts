@@ -17,11 +17,14 @@ const AA_RATIO = 4.5;
 /**
  * Variables posées à chaud par les widgets ou par le core (vue page : dimensions et marges
  * calculées depuis `DocumentLayout`) ou laissées à l'application hôte avec un repli dans la
- * feuille (`--aster-search-sticky-top`), jamais déclarées par un thème.
+ * feuille (`--aster-search-sticky-top`, `--aster-max-height`), jamais déclarées par un thème.
+ * Une variable laissée à l'application reste hors des thèmes pour rester héritable : déclarée
+ * sur `.aster`, elle l'emporterait sur la valeur posée par un ancêtre.
  */
 const RUNTIME_VARIABLES: ReadonlySet<string> = new Set([
   '--aster-swatch',
   '--aster-search-sticky-top',
+  '--aster-max-height',
   '--aster-table-grid-cols',
   '--aster-page-width',
   '--aster-page-height',
@@ -161,6 +164,26 @@ describe('thèmes CSS', () => {
       );
       expect(missing, `variables absentes de ${theme}.css`).toEqual([]);
     }
+  });
+
+  it('une hauteur d’éditeur ne coupe pas l’impression de la page hôte', () => {
+    const printCss = readFileSync(join(THEMES_DIR, 'print.css'), 'utf8');
+    const media = printCss.slice(printCss.indexOf('@media print'));
+    // `--aster-max-height` et le défilement de la zone de contenu valent pour l'écran : sur le
+    // papier, ils arrêteraient le document à sa portion visible.
+    expect(/\.aster \{[^}]*max-height:\s*none;/.test(media)).toBe(true);
+    expect(/\.aster__content \{[^}]*overflow:\s*visible;/.test(media)).toBe(true);
+  });
+
+  it('une bulle effacée ne vole pas le focus d’une saisie en cours', () => {
+    const bubbles = readFileSync(join(THEMES_DIR, 'bubbles.css'), 'utf8');
+    // `visibility: hidden` blure le champ de la bulle de lien et ne lui rend pas le focus au
+    // retour en vue : réservé au cas où personne n'y saisit.
+    expect(bubbles).toContain('.aster-bubble--out-of-view:not(:focus-within)');
+    const saisie = /\.aster-bubble--out-of-view:focus-within \{([^}]*)\}/.exec(bubbles)?.[1] ?? '';
+    expect(saisie).toContain('opacity: 0');
+    expect(saisie).toContain('pointer-events: none');
+    expect(saisie).not.toContain('visibility');
   });
 
   it('L52 (retour n° 6) : les radios du dialogue d’image sont alignées comme .aster-dialog__radios', () => {

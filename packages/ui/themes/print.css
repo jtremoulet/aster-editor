@@ -57,6 +57,13 @@
     box-shadow: none;
     background: transparent;
     color: #000;
+    /* Une hauteur d'écran ne vaut pas pour le papier : sans cela, l'impression de la page hôte
+       s'arrêterait à la portion visible du document. */
+    max-height: none;
+  }
+
+  .aster__content {
+    overflow: visible;
   }
 
   .aster__toolbar,
