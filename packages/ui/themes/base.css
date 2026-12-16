@@ -47,6 +47,10 @@
   background: var(--aster-surface);
   border: 1px solid var(--aster-border);
   border-radius: var(--aster-radius-lg);
+  /* Hauteur libre par défaut. L'intégrateur qui cadre son écran pose `--aster-max-height`
+     (héritée, donc posable sur n'importe quel ancêtre) : le document défile alors dans la zone
+     de contenu, pas dans l'éditeur entier. */
+  max-height: var(--aster-max-height, none);
   overflow: visible;
   box-sizing: border-box;
 }
@@ -66,6 +70,11 @@
 .aster__content {
   flex: 1 1 auto;
   min-height: 0;
+  /* Le défilement est porté par la zone de contenu et non par l'éditeur entier : la barre
+     d'outils reste en place, et ses menus (titre, police, taille…) s'ouvrent au-delà des bords
+     de l'éditeur au lieu d'y être coupés. L'ancre des en-têtes et pieds de page est
+     `.aster-content`, à l'intérieur : elle n'est pas touchée. */
+  overflow: auto;
 }
 
 /* ---------- Toolbar ------------------------------------------------------ */
